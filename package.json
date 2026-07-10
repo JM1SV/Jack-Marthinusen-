@@ -1,0 +1,13 @@
+{
+  "name": "lead-finder",
+  "version": "1.0.0",
+  "description": "Finds and scores videography prospects (niche + location) with a Netlify serverless function that keeps the Anthropic API key server-side.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "netlify dev"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.70.0"
+  }
+}

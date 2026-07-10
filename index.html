@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lead Finder</title>
+    <style>
+      :root {
+        --bg: #f4f1ea;
+        --card: #fffdf8;
+        --ink: #2b2622;
+        --muted: #7a7168;
+        --line: #e4ddce;
+        --accent: #b5623a;
+        --accent-ink: #fff;
+        --high: #2f6b46;
+        --med: #9a7d1e;
+        --low: #8a8178;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1c1a17;
+          --card: #262320;
+          --ink: #ece6dc;
+          --muted: #a49a8d;
+          --line: #3a352f;
+          --accent: #cf7549;
+          --high: #6fbf8f;
+          --med: #d8b64a;
+          --low: #9a9084;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 16px/1.5 Georgia, "Times New Roman", serif;
+        padding: 2rem 1rem 4rem;
+      }
+      .wrap { max-width: 1000px; margin: 0 auto; }
+      h1 { font-size: 2rem; margin: 0 0 0.25rem; }
+      h1 em { color: var(--accent); font-style: italic; }
+      .sub { color: var(--muted); margin: 0 0 1.5rem; max-width: 60ch; }
+      form {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 1.25rem;
+        display: grid;
+        gap: 0.9rem;
+        grid-template-columns: 1fr 1fr;
+      }
+      label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
+      input, textarea, button {
+        font: inherit;
+        color: var(--ink);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 0.55rem 0.7rem;
+        width: 100%;
+      }
+      .full { grid-column: 1 / -1; }
+      textarea { resize: vertical; min-height: 3rem; }
+      button.go {
+        grid-column: 1 / -1;
+        background: var(--accent);
+        color: var(--accent-ink);
+        border: none;
+        font-weight: bold;
+        cursor: pointer;
+        padding: 0.7rem;
+      }
+      button.go:disabled { opacity: 0.6; cursor: wait; }
+      .status { margin: 1.2rem 0; color: var(--muted); }
+      .status.err { color: var(--accent); }
+      .bar { display: flex; justify-content: space-between; align-items: center; margin: 1.5rem 0 0.6rem; gap: 1rem; flex-wrap: wrap; }
+      .bar h2 { margin: 0; font-size: 1.2rem; }
+      button.csv { width: auto; cursor: pointer; }
+      .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+      table { border-collapse: collapse; width: 100%; background: var(--card); font-size: 0.92rem; }
+      th, td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+      th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
+      td.num { text-align: center; font-variant-numeric: tabular-nums; }
+      a { color: var(--accent); }
+      .pill { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 99px; font-size: 0.78rem; font-weight: bold; }
+      .pill.High { background: color-mix(in srgb, var(--high) 22%, transparent); color: var(--high); }
+      .pill.Medium { background: color-mix(in srgb, var(--med) 22%, transparent); color: var(--med); }
+      .pill.Low { background: color-mix(in srgb, var(--low) 22%, transparent); color: var(--low); }
+      .empty-cell { color: var(--muted); }
+      footer { margin-top: 2rem; color: var(--muted); font-size: 0.85rem; }
+      @media (max-width: 620px) { form { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Lead <em>Finder</em></h1>
+      <p class="sub">
+        Finds real, currently-operating businesses in a niche + location, scores each on Fit / Content / Warmth,
+        and gives you tracker-ready rows. It leaves a website or Instagram blank rather than guess — so verify the
+        video gap yourself before you reach out. It does not send anything.
+      </p>
+
+      <form id="form">
+        <div>
+          <label for="niche">Niche</label>
+          <input id="niche" name="niche" placeholder="specialty coffee shops" required />
+        </div>
+        <div>
+          <label for="location">Location</label>
+          <input id="location" name="location" placeholder="Cape Town Atlantic Seaboard" required />
+        </div>
+        <div>
+          <label for="count">How many (1–12)</label>
+          <input id="count" name="count" type="number" min="1" max="12" value="6" />
+        </div>
+        <div>
+          <label for="notes">Extra instructions (optional)</label>
+          <input id="notes" name="notes" placeholder="skip anything inside a hotel" />
+        </div>
+        <button class="go" type="submit">Find leads</button>
+      </form>
+
+      <div id="status" class="status" hidden></div>
+
+      <div id="results" hidden>
+        <div class="bar">
+          <h2 id="count-label"></h2>
+          <button class="csv" id="csv" type="button">Download CSV</button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Business</th><th>Location</th><th>Website</th><th>Instagram</th>
+                <th class="num">Fit</th><th class="num">Content</th><th class="num">Warmth</th>
+                <th class="num">Score</th><th>Priority</th><th>Opening angle</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <footer>
+        Research and drafting are the safe things to automate. Sending Instagram DMs from a bot violates Instagram's
+        terms and risks your account — keep that part manual.
+      </footer>
+    </div>
+
+    <script>
+      const form = document.getElementById("form");
+      const statusEl = document.getElementById("status");
+      const results = document.getElementById("results");
+      const rows = document.getElementById("rows");
+      const countLabel = document.getElementById("count-label");
+      const go = form.querySelector("button.go");
+      let current = [];
+
+      const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+      const linkCell = (val, kind) => {
+        if (!val) return '<span class="empty-cell">—</span>';
+        const href = kind === "ig"
+          ? "https://instagram.com/" + val.replace(/^@/, "")
+          : (/^https?:\/\//.test(val) ? val : "https://" + val);
+        return `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(val)}</a>`;
+      };
+
+      function render(leads) {
+        current = leads;
+        rows.innerHTML = leads
+          .map(
+            (l) => `<tr>
+              <td>${esc(l.business)}</td>
+              <td>${esc(l.location)}</td>
+              <td>${linkCell(l.website, "web")}</td>
+              <td>${linkCell(l.instagram, "ig")}</td>
+              <td class="num">${esc(l.fit)}</td>
+              <td class="num">${esc(l.content)}</td>
+              <td class="num">${esc(l.warmth)}</td>
+              <td class="num"><strong>${esc(l.score)}</strong></td>
+              <td><span class="pill ${esc(l.priority)}">${esc(l.priority)}</span></td>
+              <td>${esc(l.notes)}</td>
+            </tr>`,
+          )
+          .join("");
+        countLabel.textContent = `${leads.length} lead${leads.length === 1 ? "" : "s"}`;
+        results.hidden = leads.length === 0;
+      }
+
+      function toCSV(leads) {
+        const cols = ["business", "location", "website", "instagram", "fit", "content", "warmth", "score", "priority", "notes"];
+        const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        return [cols.join(","), ...leads.map((l) => cols.map((c) => cell(l[c])).join(","))].join("\n");
+      }
+
+      document.getElementById("csv").addEventListener("click", () => {
+        const blob = new Blob([toCSV(current)], { type: "text/csv" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "leads.csv";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        results.hidden = true;
+        statusEl.hidden = false;
+        statusEl.className = "status";
+        statusEl.textContent = "Researching — this can take a minute while it searches the web…";
+        go.disabled = true;
+
+        const payload = {
+          niche: form.niche.value,
+          location: form.location.value,
+          count: form.count.value,
+          notes: form.notes.value,
+        };
+
+        try {
+          const res = await fetch("/api/find-leads", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Request failed.");
+          if (!data.leads || data.leads.length === 0) {
+            statusEl.textContent = "No leads found. Try a broader niche or location.";
+            return;
+          }
+          statusEl.hidden = true;
+          render(data.leads);
+        } catch (err) {
+          statusEl.className = "status err";
+          statusEl.textContent = err.message;
+        } finally {
+          go.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
